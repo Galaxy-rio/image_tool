@@ -7,7 +7,10 @@ import os
 class ImageProcessor:
     """
     图像处理实用工具类
-    提供各种图像处理功能，包括去噪、增强等操作
+    提供各种图像处理功能，包括：
+    - 去噪
+    - 增强
+    - 混合
     """
 
     def __init__(self, image_folder=None, output_folder=None):
@@ -122,7 +125,7 @@ class ImageProcessor:
         return image
 
     def subtract_noise(self, original_image_path, noise_image_path, output_path,
-                      method='absolute', clip_values=True):
+                      method='direct', clip_values=True):
         """
         从原始图像中减去噪点图像进行去噪处理
 
@@ -130,9 +133,7 @@ class ImageProcessor:
             original_image_path (str): 包含噪点的原始图像路径或文件名
             noise_image_path (str): 噪点图像路径或文件名
             output_path (str): 输出结果图像路径或文件名
-            method (str): 相减方法 ('absolute' 或 'direct')
-                - 'absolute': 使用绝对差值，避免负值
-                - 'direct': 直接相减
+            method (str): 相减方法
             clip_values (bool): 是否裁剪值到有效范围[0,255]
 
         Returns:
@@ -163,15 +164,36 @@ class ImageProcessor:
             original_float = original_img.astype(np.float32)
             noise_float = noise_img.astype(np.float32)
 
-            # 执行相减操作
-            if method == 'absolute':
-                # 使用绝对差值方法
-                result = cv2.absdiff(original_float, noise_float)
-            elif method == 'direct':
-                # 直接相减
+            # direct方法
+            if method == 'direct':
+                # 直接相减，小于0则设为0
                 result = original_float - noise_float
+                result[result < 0] = 0
+            elif method == 'adaptive':
+                # 自适应亮度后再相减
+                threshold = 50
+                # 灰度化噪点图像
+                noise_gray = cv2.cvtColor(noise_img, cv2.COLOR_BGR2GRAY)
+                mask = noise_gray > threshold
+                # 仅对亮度大于阈值的点做自适应
+                best_alpha = 1.0
+                min_sum = None
+                # 在一定范围内搜索最佳亮度系数
+                for alpha in np.linspace(0.5, 1.5, 21):
+                    adjusted_noise = noise_float * alpha
+                    diff = original_float - adjusted_noise
+                    diff_masked = diff[mask]
+                    sum_abs = np.sum(np.abs(diff_masked))
+                    if (min_sum is None) or (sum_abs < min_sum):
+                        min_sum = sum_abs
+                        best_alpha = alpha
+                # 用最佳系数调整噪点图像
+                adjusted_noise = noise_float * best_alpha
+                result = original_float - adjusted_noise
+                result[result < 0] = 0
+                print(f"adaptive方法最佳亮度系数: {best_alpha:.3f}")
             else:
-                raise ValueError("method参数必须是 'absolute' 或 'direct'")
+                raise ValueError("method参数仅支持 'direct' 或 'adaptive'")
 
             # 裁剪值到有效范围
             if clip_values:
