@@ -618,13 +618,13 @@ class ImageProcessor:
 if __name__ == "__main__":
     # 方式1：初始化时设置文件夹
     processor = ImageProcessor(
-        image_folder="C:/Users/galaxyrio/Desktop/meta_test_250910/position",     # 输入图片文件夹
-        output_folder="C:/Users/galaxyrio/Desktop/meta_test_250910/position"    # 输出结果文件夹
+        image_folder="C:/Users/your_path",     # 输入图片文件夹
+        output_folder="C:/Users/your_path"    # 输出结果文件夹
     )
 
-    original_filename = "1535.bmp"  # 包含噪点的原始图像文件名
+    original_filename = "filename.bmp"  # 包含噪点的原始图像文件名
     noise_filename = "noise.bmp"           # 噪点图像文件名
-    output_filename = "1535denoised_result.bmp"        # 输出结果文件名
+    output_filename = "filename_denoised_result.bmp"        # 输出结果文件名
 
     success = processor.subtract_noise(
         original_image_path=original_filename,
