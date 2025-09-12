@@ -565,12 +565,12 @@ class ImageProcessor:
             # 为每张图像应用不同颜色滤镜
             for i, (image_path, color) in enumerate(zip(image_paths, colors)):
                 print(f"处理图像 {i+1}/{len(image_paths)}: {image_path}")
-                print(f"  应用颜色: RGB{color}")
+                print(f"应用颜色: RGB{color}")
 
                 # 应用颜色滤镜
                 colored_img = self.apply_color_filter(image_path, color, intensity=1.0)
                 if colored_img is None:
-                    print(f"  处理失败，跳过图像: {image_path}")
+                    print(f"处理失败，跳过图像: {image_path}")
                     continue
 
                 colored_images.append(colored_img)
@@ -583,7 +583,7 @@ class ImageProcessor:
                         is_output=True
                     )
                     cv2.imwrite(individual_output, colored_img)
-                    print(f"  已保存着色图像: {individual_output}")
+                    print(f"已保存着色图像: {individual_output}")
 
             if not colored_images:
                 print("错误: 没有成功处理的图像")
@@ -659,6 +659,6 @@ if __name__ == "__main__":
     )
 
     if overlay_success:
-        print("✓ 彩色叠加图像创建成功!")
+        print("彩色叠加图像创建成功!")
     else:
-        print("✗ 彩色叠加图像创建失败")
+        print("彩色叠加图像创建失败")
