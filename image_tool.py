@@ -164,7 +164,7 @@ class ImageProcessor:
             original_float = original_img.astype(np.float32)
             noise_float = noise_img.astype(np.float32)
 
-            # direct方法
+            # 相减方法
             if method == 'direct':
                 # 直接相减，小于0则设为0
                 result = original_float - noise_float
@@ -195,11 +195,9 @@ class ImageProcessor:
             else:
                 raise ValueError("method参数仅支持 'direct' 或 'adaptive'")
 
-            # 裁剪值到有效范围
             if clip_values:
                 result = np.clip(result, 0, 255)
 
-            # 转换回uint8类型
             result = result.astype(np.uint8)
 
             # 创建输出目录（如果不存在）
@@ -207,7 +205,6 @@ class ImageProcessor:
             if output_dir and not os.path.exists(output_dir):
                 os.makedirs(output_dir)
 
-            # 保存结果
             success = cv2.imwrite(output_full_path, result)
 
             if success:
@@ -271,25 +268,13 @@ class ImageProcessor:
             str or None: 成功时返回输出路径，失败时返回None
         """
         try:
-            # 获取完整输入路径
             full_input_path = self._get_full_path(image_path, is_output=False)
-
-            # 加载图像
             image = self._load_image(full_input_path)
-
-            # 转换为浮点数进行亮度调整
             image_float = image.astype(np.float32)
-
-            # 应用亮度调整
             adjusted_image = image_float * brightness_factor
-
-            # 确保值在有效范围内 [0, 255]
             adjusted_image = np.clip(adjusted_image, 0, 255)
-
-            # 转换回uint8类型
             result = adjusted_image.astype(np.uint8)
 
-            # 生成输出路径
             if output_path is None:
                 base_name = os.path.splitext(os.path.basename(image_path))[0]
                 extension = os.path.splitext(image_path)[1]
@@ -303,7 +288,6 @@ class ImageProcessor:
             if output_dir and not os.path.exists(output_dir):
                 os.makedirs(output_dir)
 
-            # 保存结果
             success = cv2.imwrite(output_full_path, result)
 
             if success:
@@ -342,17 +326,13 @@ class ImageProcessor:
             str or None: 成功时返回输出路径，失败时返回None
         """
         try:
-            # 获取完整输入路径
             full_input_path = self._get_full_path(image_path, is_output=False)
-
-            # 加载图像
             image = self._load_image(full_input_path)
 
             # 应用对比度和亮度调整
             # 使用OpenCV的convertScaleAbs函数，它会自动处理数值范围
             adjusted_image = cv2.convertScaleAbs(image, alpha=alpha, beta=beta)
 
-            # 生成输出路径
             if output_path is None:
                 base_name = os.path.splitext(os.path.basename(image_path))[0]
                 extension = os.path.splitext(image_path)[1]
@@ -366,7 +346,6 @@ class ImageProcessor:
             if output_dir and not os.path.exists(output_dir):
                 os.makedirs(output_dir)
 
-            # 保存结果
             success = cv2.imwrite(output_full_path, adjusted_image)
 
             if success:
@@ -402,15 +381,14 @@ class ImageProcessor:
             full_path = self._get_full_path(image_path, is_output=False)
             image = self._load_image(full_path)
 
-            # 转换为浮点数进行处理
             image_float = image.astype(np.float32)
 
             if preserve_blacks:
-                # 创建掩码，识别非黑色区域（阈值可调整）
+                # 创建掩码，识别非黑色区域
                 gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
                 mask = gray > 10  # 阈值，可以根据需要调整
 
-                # 应用颜色滤镜，只对非黑色区域
+                # 应用颜色滤镜
                 for i in range(3):  # BGR通道
                     channel_color = color[2-i] * intensity  # OpenCV使用BGR顺序
                     # 将白色区域替换为指定颜色
