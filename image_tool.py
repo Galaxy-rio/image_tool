@@ -233,6 +233,385 @@ class ImageProcessor:
             print(f"获取图像信息失败: {str(e)}")
             return None
 
+    def adjust_brightness(self, image_path, brightness_factor, output_path=None):
+        """
+        调整图像亮度
+
+        Args:
+            image_path (str): 输入图像路径或文件名
+            brightness_factor (float): 亮度调整因子
+                - > 1.0: 提高亮度 (例如 1.5 表示增加50%亮度)
+                - < 1.0: 降低亮度 (例如 0.8 表示降低20%亮度)
+                - = 1.0: 保持原始亮度
+            output_path (str, optional): 输出路径，如果为None则自动生成
+
+        Returns:
+            str or None: 成功时返回输出路径，失败时返回None
+        """
+        try:
+            # 获取完整输入路径
+            full_input_path = self._get_full_path(image_path, is_output=False)
+
+            # 加载图像
+            image = self._load_image(full_input_path)
+
+            # 转换为浮点数进行亮度调整
+            image_float = image.astype(np.float32)
+
+            # 应用亮度调整
+            adjusted_image = image_float * brightness_factor
+
+            # 确保值在有效范围内 [0, 255]
+            adjusted_image = np.clip(adjusted_image, 0, 255)
+
+            # 转换回uint8类型
+            result = adjusted_image.astype(np.uint8)
+
+            # 生成输出路径
+            if output_path is None:
+                base_name = os.path.splitext(os.path.basename(image_path))[0]
+                extension = os.path.splitext(image_path)[1]
+                brightness_suffix = f"_bright_{brightness_factor:.1f}"
+                output_path = f"{base_name}{brightness_suffix}{extension}"
+
+            output_full_path = self._get_full_path(output_path, is_output=True)
+
+            # 创建输出目录（如果不存在）
+            output_dir = os.path.dirname(output_full_path)
+            if output_dir and not os.path.exists(output_dir):
+                os.makedirs(output_dir)
+
+            # 保存结果
+            success = cv2.imwrite(output_full_path, result)
+
+            if success:
+                print(f"亮度调整完成!")
+                print(f"输入图像: {full_input_path}")
+                print(f"亮度因子: {brightness_factor}")
+                print(f"输出图像: {output_full_path}")
+                print(f"图像尺寸: {result.shape}")
+                return output_full_path
+            else:
+                print(f"保存图像失败: {output_full_path}")
+                return None
+
+        except Exception as e:
+            print(f"调整亮度失败: {str(e)}")
+            return None
+
+    def adjust_contrast_brightness(self, image_path, alpha=1.0, beta=0, output_path=None):
+        """
+        同时调整图像的对比度和亮度
+        使用公式: new_pixel = alpha * old_pixel + beta
+
+        Args:
+            image_path (str): 输入图像路径或文件名
+            alpha (float): 对比度控制参数 (通常在0.5-3.0之间)
+                - > 1.0: 增加对比度
+                - < 1.0: 降低对比度
+                - = 1.0: 保持原始对比度
+            beta (int): 亮度控制参数 (通常在-100到100之间)
+                - > 0: 增加亮度
+                - < 0: 降低亮度
+                - = 0: 保持原始亮度
+            output_path (str, optional): 输出路径，如果为None则自动生成
+
+        Returns:
+            str or None: 成功时返回输出路径，失败时返回None
+        """
+        try:
+            # 获取完整输入路径
+            full_input_path = self._get_full_path(image_path, is_output=False)
+
+            # 加载图像
+            image = self._load_image(full_input_path)
+
+            # 应用对比度和亮度调整
+            # 使用OpenCV的convertScaleAbs函数，它会自动处理数值范围
+            adjusted_image = cv2.convertScaleAbs(image, alpha=alpha, beta=beta)
+
+            # 生成输出路径
+            if output_path is None:
+                base_name = os.path.splitext(os.path.basename(image_path))[0]
+                extension = os.path.splitext(image_path)[1]
+                adjust_suffix = f"_adj_a{alpha:.1f}_b{beta:+d}"
+                output_path = f"{base_name}{adjust_suffix}{extension}"
+
+            output_full_path = self._get_full_path(output_path, is_output=True)
+
+            # 创建输出目录（如果不存在）
+            output_dir = os.path.dirname(output_full_path)
+            if output_dir and not os.path.exists(output_dir):
+                os.makedirs(output_dir)
+
+            # 保存结果
+            success = cv2.imwrite(output_full_path, adjusted_image)
+
+            if success:
+                print(f"对比度和亮度调整完成!")
+                print(f"输入图像: {full_input_path}")
+                print(f"对比度因子(alpha): {alpha}")
+                print(f"亮度偏移(beta): {beta}")
+                print(f"输出图像: {output_full_path}")
+                print(f"图像尺寸: {adjusted_image.shape}")
+                return output_full_path
+            else:
+                print(f"保存图像失败: {output_full_path}")
+                return None
+
+        except Exception as e:
+            print(f"调整对比度和亮度失败: {str(e)}")
+            return None
+
+    def apply_color_filter(self, image_path, color, intensity=1.0, preserve_blacks=True):
+        """
+        为图像应用颜色滤镜
+
+        Args:
+            image_path (str): 图像文件路径或文件名
+            color (tuple): RGB颜色值，例如 (255, 0, 0) 表示红色
+            intensity (float): 颜色强度，0-1之间，1为完全着色
+            preserve_blacks (bool): 是否保持黑色区域不变
+
+        Returns:
+            numpy.ndarray: 处理后的图像数组，如果失败返回None
+        """
+        try:
+            full_path = self._get_full_path(image_path, is_output=False)
+            image = self._load_image(full_path)
+
+            # 转换为浮点数进行处理
+            image_float = image.astype(np.float32)
+
+            if preserve_blacks:
+                # 创建掩码，识别非黑色区域（阈值可调整）
+                gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+                mask = gray > 10  # 阈值，可以根据需要调整
+
+                # 应用颜色滤镜，只对非黑色区域
+                for i in range(3):  # BGR通道
+                    channel_color = color[2-i] * intensity  # OpenCV使用BGR顺序
+                    # 将白色区域替换为指定颜色
+                    image_float[:, :, i] = np.where(mask,
+                                                  image_float[:, :, i] / 255.0 * channel_color,
+                                                  image_float[:, :, i])
+            else:
+                # 直接应用颜色滤镜到整个图像
+                for i in range(3):
+                    channel_color = color[2-i] * intensity
+                    image_float[:, :, i] = image_float[:, :, i] / 255.0 * channel_color
+
+            # 确保值在有效范围内
+            result = np.clip(image_float, 0, 255).astype(np.uint8)
+            return result
+
+        except Exception as e:
+            print(f"应用颜色滤镜失败: {str(e)}")
+            return None
+
+    def blend_images(self, images, weights=None, blend_mode='normal'):
+        """
+        混合多个图像
+
+        Args:
+            images (list): 图像数组列表
+            weights (list, optional): 每个图像的权重（透明度），默认均等
+            blend_mode (str): 混合模式 ('normal', 'additive', 'screen')
+
+        Returns:
+            numpy.ndarray: 混合后的图像
+        """
+        if not images:
+            raise ValueError("图像列表不能为空")
+
+        if weights is None:
+            weights = [1.0 / len(images)] * len(images)
+        elif len(weights) != len(images):
+            raise ValueError("权重数量必须与图像数量一致")
+
+        # 确保所有图像尺寸一致
+        target_shape = images[0].shape
+        for i, img in enumerate(images):
+            if img.shape != target_shape:
+                images[i] = cv2.resize(img, (target_shape[1], target_shape[0]))
+
+        # 初始化结果图像
+        result = np.zeros(target_shape, dtype=np.float32)
+
+        if blend_mode == 'normal':
+            # 正常混合（加权平均）
+            for img, weight in zip(images, weights):
+                result += img.astype(np.float32) * weight
+        elif blend_mode == 'additive':
+            # 叠加混合
+            for img, weight in zip(images, weights):
+                result += img.astype(np.float32) * weight
+        elif blend_mode == 'screen':
+            # 屏幕混合模式
+            result = np.ones(target_shape, dtype=np.float32) * 255
+            for img, weight in zip(images, weights):
+                img_norm = img.astype(np.float32) / 255.0
+                result_norm = result / 255.0
+                result = (1 - (1 - result_norm) * (1 - img_norm * weight)) * 255
+
+        return np.clip(result, 0, 255).astype(np.uint8)
+
+    def get_color_scheme(self, scheme='rainbow', num_colors=None):
+        """
+        获取预定义的配色方案
+
+        Args:
+            scheme (str): 配色方案名称 ('rainbow', 'primary', 'neon', 'pastel')
+            num_colors (int, optional): 需要的颜色数量，如果为None则返回所有颜色
+
+        Returns:
+            list: RGB颜色列表
+        """
+        schemes = {
+            'rainbow': [
+                (255, 0, 0),     # 红
+                (255, 127, 0),   # 橙
+                (255, 255, 0),   # 黄
+                (0, 255, 0),     # 绿
+                (0, 255, 255),   # 青
+                (0, 0, 255),     # 蓝
+                (127, 0, 255),   # 紫
+            ],
+            'primary': [
+                (255, 0, 0),     # 红
+                (0, 255, 0),     # 绿
+                (0, 0, 255),     # 蓝
+                (255, 255, 0),   # 黄
+                (255, 0, 255),   # 洋红
+                (0, 255, 255),   # 青
+            ],
+            'neon': [
+                (255, 20, 147),  # 深粉红
+                (0, 255, 127),   # 春绿
+                (255, 69, 0),    # 橙红
+                (50, 205, 50),   # 酸橙绿
+                (255, 215, 0),   # 金色
+                (138, 43, 226),  # 蓝紫色
+                (0, 191, 255),   # 深天蓝
+            ],
+            'pastel': [
+                (255, 182, 193), # 浅粉红
+                (173, 216, 230), # 浅蓝
+                (144, 238, 144), # 浅绿
+                (255, 255, 224), # 浅黄
+                (221, 160, 221), # 梅红
+                (175, 238, 238), # 淡青
+            ]
+        }
+
+        colors = schemes.get(scheme, schemes['rainbow'])
+
+        if num_colors is not None:
+            if num_colors <= len(colors):
+                return colors[:num_colors]
+            else:
+                # 如果需要更多颜色，通过插值生成
+                extended_colors = []
+                for i in range(num_colors):
+                    idx = i * (len(colors) - 1) / (num_colors - 1)
+                    idx_floor = int(idx)
+                    idx_ceil = min(idx_floor + 1, len(colors) - 1)
+
+                    if idx_floor == idx_ceil:
+                        extended_colors.append(colors[idx_floor])
+                    else:
+                        # 线性插值
+                        ratio = idx - idx_floor
+                        color1 = np.array(colors[idx_floor])
+                        color2 = np.array(colors[idx_ceil])
+                        interpolated = color1 + ratio * (color2 - color1)
+                        extended_colors.append(tuple(interpolated.astype(int)))
+
+                return extended_colors
+
+        return colors
+
+    def create_colored_overlay(self, image_paths, output_path,
+                             color_scheme='rainbow', transparency=0.7,
+                             individual_outputs=True, blend_mode='normal'):
+        """
+        创建彩色叠加图像
+
+        Args:
+            image_paths (list): 图像路径列表
+            output_path (str): 输出叠加图像的路径
+            color_scheme (str): 配色方案名称
+            transparency (float): 透明度 (0-1)，值越小越透明
+            individual_outputs (bool): 是否同时输出单独的着色图像
+            blend_mode (str): 混合模式
+
+        Returns:
+            bool: 处理是否成功
+        """
+        try:
+            if not image_paths:
+                print("错误: 图像路径列表为空")
+                return False
+
+            # 获取配色方案
+            colors = self.get_color_scheme(color_scheme, len(image_paths))
+
+            print(f"开始处理 {len(image_paths)} 张图像...")
+            print(f"使用配色方案: {color_scheme}")
+            print(f"透明度: {transparency}")
+
+            colored_images = []
+
+            # 为每张图像应用不同颜色滤镜
+            for i, (image_path, color) in enumerate(zip(image_paths, colors)):
+                print(f"处理图像 {i+1}/{len(image_paths)}: {image_path}")
+                print(f"  应用颜色: RGB{color}")
+
+                # 应用颜色滤镜
+                colored_img = self.apply_color_filter(image_path, color, intensity=1.0)
+                if colored_img is None:
+                    print(f"  处理失败，跳过图像: {image_path}")
+                    continue
+
+                colored_images.append(colored_img)
+
+                # 保存单独的着色图像（如果需要）
+                if individual_outputs:
+                    base_name = os.path.splitext(os.path.basename(image_path))[0]
+                    individual_output = self._get_full_path(
+                        f"{base_name}_colored_{color_scheme}_{i}.bmp",
+                        is_output=True
+                    )
+                    cv2.imwrite(individual_output, colored_img)
+                    print(f"  已保存着色图像: {individual_output}")
+
+            if not colored_images:
+                print("错误: 没有成功处理的图像")
+                return False
+
+            # 设置混合权重（考虑透明度）
+            weights = [transparency / len(colored_images)] * len(colored_images)
+
+            # 混合图像
+            print("混合图像...")
+            blended_image = self.blend_images(colored_images, weights, blend_mode)
+
+            # 保存混合结果
+            output_full_path = self._get_full_path(output_path, is_output=True)
+            success = cv2.imwrite(output_full_path, blended_image)
+
+            if success:
+                print(f"混合图像已保存: {output_full_path}")
+                print(f"图像尺寸: {blended_image.shape}")
+                return True
+            else:
+                print(f"保存混合图像失败: {output_full_path}")
+                return False
+
+        except Exception as e:
+            print(f"创建彩色叠加图像失败: {str(e)}")
+            return False
+
 
 # 使用示例
 if __name__ == "__main__":
@@ -269,9 +648,25 @@ if __name__ == "__main__":
             for key, value in info.items():
                 print(f"{key}: {value}")
 
-    # 也可以使用完整路径，会忽略设置的文件夹
-    # success = processor.subtract_noise(
-    #     original_image_path="C:/full/path/to/original.jpg",
-    #     noise_image_path="C:/full/path/to/noise.jpg",
-    #     output_path="C:/full/path/to/result.jpg"
-    # )
+    # 彩色叠加示例
+    print("\n" + "="*60)
+    print("彩色叠加功能演示")
+    print("="*60)
+
+    # 使用去噪后的图像进行彩色叠加
+    denoised_images = ["1535_ds.bmp", "1550_ds.bmp", "1650_ds.bmp", "1710_ds.bmp"]
+
+    # 创建彩色叠加图像
+    overlay_success = processor.create_colored_overlay(
+        image_paths=denoised_images,
+        output_path="metalens_overlay_rainbow.bmp",
+        color_scheme='rainbow',  # 使用彩虹配色
+        transparency=0.6,        # 60%透明度
+        individual_outputs=True, # 同时输出单独着色的图像
+        blend_mode='normal'      # 正常混合模式
+    )
+
+    if overlay_success:
+        print("✓ 彩色叠加图像创建成功!")
+    else:
+        print("✗ 彩色叠加图像创建失败")
