@@ -621,17 +621,10 @@ if __name__ == "__main__":
         output_folder="C:/Users/galaxyrio/Desktop/meta_test_250910/position"    # 输出结果文件夹
     )
 
-    # 方式2：后续设置文件夹
-    # processor = ImageProcessor()
-    # processor.set_image_folder("D:/images/input")
-    # processor.set_output_folder("D:/images/output")
-
-    # 现在只需要提供文件名即可，会自动使用设置的文件夹
     original_filename = "1535.bmp"  # 包含噪点的原始图像文件名
     noise_filename = "noise.bmp"           # 噪点图像文件名
     output_filename = "1535denoised_result.bmp"        # 输出结果文件名
 
-    # 执行去噪处理
     success = processor.subtract_noise(
         original_image_path=original_filename,
         noise_image_path=noise_filename,
@@ -653,7 +646,6 @@ if __name__ == "__main__":
     print("彩色叠加功能演示")
     print("="*60)
 
-    # 使用去噪后的图像进行彩色叠加
     denoised_images = ["1535_ds.bmp", "1550_ds.bmp", "1650_ds.bmp", "1710_ds.bmp"]
 
     # 创建彩色叠加图像
