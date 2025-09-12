@@ -456,7 +456,8 @@ class ImageProcessor:
 
         return np.clip(result, 0, 255).astype(np.uint8)
 
-    def get_color_scheme(self, scheme='rainbow', num_colors=None):
+    @staticmethod
+    def get_color_scheme(scheme='rainbow', num_colors=None):
         """
         获取预定义的配色方案
 
